@@ -162,7 +162,7 @@ impl<T: PartialEq, const CAP: usize> PartialEq for ConstGenericRingBuffer<T, CAP
     }
 }
 
-impl<T: PartialEq, const CAP: usize> Eq for ConstGenericRingBuffer<T, CAP> {}
+impl<T: Eq, const CAP: usize> Eq for ConstGenericRingBuffer<T, CAP> {}
 
 impl<T, const CAP: usize> ConstGenericRingBuffer<T, CAP> {
     const ERROR_CAPACITY_IS_NOT_ALLOWED_TO_BE_ZERO: () =
