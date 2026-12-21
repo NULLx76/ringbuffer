@@ -152,8 +152,10 @@ impl<T> Drop for AllocRingBuffer<T> {
         self.drain().for_each(drop);
 
         let layout = alloc::alloc::Layout::array::<T>(self.size).unwrap();
-        unsafe {
-            alloc::alloc::dealloc(self.buf.cast(), layout);
+        if layout.size() > 0 {
+            unsafe {
+                alloc::alloc::dealloc(self.buf.cast(), layout);
+            }
         }
     }
 }
@@ -327,8 +329,14 @@ impl<T> AllocRingBuffer<T> {
         let layout = alloc::alloc::Layout::array::<T>(size).expect("Capacity is too large");
         #[cfg(target_pointer_width = "64")]
         assert!(layout.size() <= (1usize << 40), "Capacity is too large");
-        let buf: *mut T = unsafe { alloc::alloc::alloc(layout).cast() };
-        if buf.is_null() {
+        let buf: *mut T = unsafe {
+            if layout.size() == 0 {
+                ptr::null::<T>().cast_mut()
+            } else {
+                alloc::alloc::alloc(layout).cast()
+            }
+        };
+        if buf.is_null() && layout.size() > 0 {
             alloc::alloc::handle_alloc_error(layout);
         }
         Self {
@@ -496,5 +504,17 @@ mod tests {
         let buf = AllocRingBuffer::from([1, 2, 3, 4]);
         assert_eq!(buf.capacity, 4);
         assert_eq!(buf.to_vec(), alloc::vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn test_zero_sized_alloc() {
+        let mut ring = AllocRingBuffer::<()>::new(1);
+        let _ = ring.enqueue(());
+        let _ = ring.enqueue(());
+        let _ = ring.enqueue(());
+        let _ = ring.dequeue().unwrap();
+        let _ = ring.enqueue(());
+        
+        drop(ring);
     }
 }
